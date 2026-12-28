@@ -1,18 +1,12 @@
 import React, { useRef, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { BrandMark } from '../../components/BrandMark';
 import { FormInput, FormInputRef } from '../../components/FormInput';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { ScreenContainer } from '../../components/ScreenContainer';
+import { useApp } from '../../context/AppContext';
 import type { AuthStackParamList } from '../../navigation/types';
 import { loginProfessional } from '../../services/authService';
 import { colors, radius, shadows, spacing, typography } from '../../theme';
@@ -24,6 +18,7 @@ import {
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
+  const { loginSession } = useApp();
   const passwordRef = useRef<FormInputRef>(null);
 
   const [professionalId, setProfessionalId] = useState('');
@@ -53,9 +48,10 @@ export function LoginScreen({ navigation }: Props) {
         password,
         rememberMe,
       });
-      setStatusMessage(result.message);
-      if (Platform.OS !== 'web') {
-        Alert.alert('Login Ready', result.message);
+      if (result.success) {
+        loginSession(professionalId.trim());
+      } else {
+        setStatusMessage(result.message);
       }
     } finally {
       setSubmitting(false);

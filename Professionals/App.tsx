@@ -5,6 +5,7 @@ import {
   initialWindowMetrics,
 } from 'react-native-safe-area-context';
 
+import { AppProvider } from './src/context/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
 const webInitialMetrics = {
@@ -18,8 +19,10 @@ function App() {
       initialMetrics={
         Platform.OS === 'web' ? webInitialMetrics : initialWindowMetrics
       }>
-      <StatusBar barStyle="light-content" />
-      <RootNavigator />
+      <AppProvider>
+        <StatusBar barStyle="light-content" />
+        <RootNavigator />
+      </AppProvider>
     </SafeAreaProvider>
   );
 }
