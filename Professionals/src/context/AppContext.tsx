@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import {
   INITIAL_JOBS,
@@ -12,8 +18,26 @@ import {
   PayoutItem,
   TransactionItem,
   UserProfile,
-  computeNetEarnings,
+  computeWalletSettlement,
 } from '../data/mockData';
+import {
+  loadStoredJson,
+  removeStoredKey,
+  saveStoredJson,
+} from '../utils/storage';
+
+const APP_STATE_KEY = 'odp_professionals_state_v1';
+
+interface PersistedState {
+  isAuthenticated: boolean;
+  rememberMe: boolean;
+  user: UserProfile;
+  isLocationOn: boolean;
+  jobs: JobItem[];
+  notifications: NotificationItem[];
+  transactions: TransactionItem[];
+  walletBalance: number;
+}
 
 interface AppContextValue {
   isAuthenticated: boolean;
@@ -27,7 +51,7 @@ interface AppContextValue {
   pendingPayoutAmount: number;
   selectedJobId: string | null;
   setSelectedJobId: (id: string | null) => void;
-  loginSession: (professionalId: string) => void;
+  loginSession: (professionalId: string, rememberMe?: boolean) => void;
   logoutSession: () => void;
   toggleLocation: () => void;
   markAllNotificationsRead: () => void;
@@ -36,8 +60,8 @@ interface AppContextValue {
   startJobWithOtp: (jobId: string, enteredOtp: string) => string | null;
   completeJobWithPhotos: (
     jobId: string,
-    beforeAttached: boolean,
-    afterAttached: boolean,
+    beforePhotoUri: string | null,
+    afterPhotoUri: string | null,
   ) => string | null;
   cancelJobWithReason: (jobId: string, reason: string) => string | null;
   updatePersonalDetails: (updates: {
@@ -45,6 +69,7 @@ interface AppContextValue {
     email: string;
     phone: string;
   }) => void;
+  updateAvatarUri: (uri: string | undefined) => void;
   updateServiceAreas: (areas: string[]) => void;
   updateSettings: (updates: Partial<UserProfile['settings']>) => void;
 }
@@ -52,18 +77,59 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<UserProfile>(INITIAL_USER);
-  const [isLocationOn, setIsLocationOn] = useState(true);
-  const [jobs, setJobs] = useState<JobItem[]>(INITIAL_JOBS);
+  const initialSaved = useMemo(
+    () => loadStoredJson<PersistedState>(APP_STATE_KEY),
+    [],
+  );
+
+  const [rememberMe, setRememberMe] = useState(
+    initialSaved?.rememberMe ?? true,
+  );
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    Boolean(initialSaved?.rememberMe && initialSaved?.isAuthenticated),
+  );
+  const [user, setUser] = useState<UserProfile>(
+    initialSaved?.user ?? INITIAL_USER,
+  );
+  const [isLocationOn, setIsLocationOn] = useState(
+    initialSaved?.isLocationOn ?? true,
+  );
+  const [jobs, setJobs] = useState<JobItem[]>(
+    initialSaved?.jobs ?? INITIAL_JOBS,
+  );
   const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS,
+    initialSaved?.notifications ?? INITIAL_NOTIFICATIONS,
   );
   const [payouts] = useState<PayoutItem[]>(INITIAL_PAYOUTS);
-  const [transactions, setTransactions] =
-    useState<TransactionItem[]>(INITIAL_TRANSACTIONS);
-  const [walletBalance, setWalletBalance] = useState(3240);
+  const [transactions, setTransactions] = useState<TransactionItem[]>(
+    initialSaved?.transactions ?? INITIAL_TRANSACTIONS,
+  );
+  const [walletBalance, setWalletBalance] = useState(
+    initialSaved?.walletBalance ?? 3240,
+  );
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveStoredJson(APP_STATE_KEY, {
+      isAuthenticated: rememberMe ? isAuthenticated : false,
+      rememberMe,
+      user,
+      isLocationOn,
+      jobs,
+      notifications,
+      transactions,
+      walletBalance,
+    } satisfies PersistedState);
+  }, [
+    isAuthenticated,
+    rememberMe,
+    user,
+    isLocationOn,
+    jobs,
+    notifications,
+    transactions,
+    walletBalance,
+  ]);
 
   const pendingPayoutAmount = useMemo(
     () =>
@@ -73,8 +139,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [payouts],
   );
 
-  const loginSession = (professionalId: string) => {
-    const cleanId = professionalId.trim() || INITIAL_USER.professionalId;
+  const loginSession = (professionalId: string, keepSignedIn = true) => {
+    const cleanId =
+      professionalId.trim().toUpperCase() || INITIAL_USER.professionalId;
+    setRememberMe(keepSignedIn);
     setUser(prev => ({ ...prev, professionalId: cleanId }));
     setIsAuthenticated(true);
   };
@@ -82,6 +150,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logoutSession = () => {
     setSelectedJobId(null);
     setIsAuthenticated(false);
+    if (!rememberMe) {
+      removeStoredKey(APP_STATE_KEY);
+    }
   };
 
   const toggleLocation = () => {
@@ -145,17 +216,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const completeJobWithPhotos = (
     jobId: string,
-    beforeAttached: boolean,
-    afterAttached: boolean,
+    beforePhotoUri: string | null,
+    afterPhotoUri: string | null,
   ): string | null => {
-    if (!beforeAttached || !afterAttached) {
+    if (!beforePhotoUri || !afterPhotoUri) {
       return 'Please attach both Before and After photos to complete the job.';
     }
     const target = jobs.find(j => j.id === jobId);
     if (!target) {
       return 'Job not found.';
     }
-    const net = computeNetEarnings(target);
+    const settlement = computeWalletSettlement(target);
     setJobs(prev =>
       prev.map(j =>
         j.id === jobId
@@ -165,18 +236,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               status: 'Completed',
               beforePhotoAttached: true,
               afterPhotoAttached: true,
+              beforePhotoUri,
+              afterPhotoUri,
             }
           : j,
       ),
     );
-    setWalletBalance(prev => prev + net);
+    setWalletBalance(prev => prev + settlement.delta);
     setTransactions(prev => [
       {
         id: `TX-${Date.now().toString().slice(-4)}`,
-        title: `Job #${target.id} Net Earnings`,
+        title: settlement.title,
         date: 'Today',
-        amount: net,
-        type: 'credit',
+        amount: settlement.amount,
+        type: settlement.type,
         status: 'Completed',
       },
       ...prev,
@@ -217,6 +290,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const updateAvatarUri = (uri: string | undefined) => {
+    setUser(prev => ({ ...prev, avatarUri: uri }));
+  };
+
   const updateServiceAreas = (areas: string[]) => {
     setUser(prev => ({ ...prev, serviceAreas: areas }));
   };
@@ -252,6 +329,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         completeJobWithPhotos,
         cancelJobWithReason,
         updatePersonalDetails,
+        updateAvatarUri,
         updateServiceAreas,
         updateSettings,
       }}>

@@ -8,7 +8,11 @@ import { PrimaryButton } from '../../components/PrimaryButton';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { useApp } from '../../context/AppContext';
 import type { AuthStackParamList } from '../../navigation/types';
-import { loginProfessional } from '../../services/authService';
+import {
+  DEMO_DEFAULT_ID,
+  DEMO_DEFAULT_PASSWORD,
+  loginProfessional,
+} from '../../services/authService';
 import { colors, radius, shadows, spacing, typography } from '../../theme';
 import {
   validatePassword,
@@ -26,8 +30,8 @@ export function LoginScreen({ navigation }: Props) {
   const [rememberMe, setRememberMe] = useState(true);
   const [idError, setIdError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const handleLogin = async () => {
     const nextIdError = validateProfessionalId(professionalId);
@@ -35,7 +39,7 @@ export function LoginScreen({ navigation }: Props) {
 
     setIdError(nextIdError);
     setPasswordError(nextPasswordError);
-    setStatusMessage(null);
+    setAuthError(null);
 
     if (nextIdError || nextPasswordError) {
       return;
@@ -49,13 +53,21 @@ export function LoginScreen({ navigation }: Props) {
         rememberMe,
       });
       if (result.success) {
-        loginSession(professionalId.trim());
+        loginSession(professionalId.trim(), rememberMe);
       } else {
-        setStatusMessage(result.message);
+        setAuthError(result.message);
       }
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleFillDemo = () => {
+    setProfessionalId(DEMO_DEFAULT_ID);
+    setPassword(DEMO_DEFAULT_PASSWORD);
+    setIdError(null);
+    setPasswordError(null);
+    setAuthError(null);
   };
 
   const handleForgotPassword = () => {
@@ -84,6 +96,9 @@ export function LoginScreen({ navigation }: Props) {
             if (idError) {
               setIdError(null);
             }
+            if (authError) {
+              setAuthError(null);
+            }
           }}
           error={idError}
           autoCapitalize="none"
@@ -104,6 +119,9 @@ export function LoginScreen({ navigation }: Props) {
             setPassword(value);
             if (passwordError) {
               setPasswordError(null);
+            }
+            if (authError) {
+              setAuthError(null);
             }
           }}
           error={passwordError}
@@ -143,6 +161,12 @@ export function LoginScreen({ navigation }: Props) {
           </Pressable>
         </View>
 
+        {authError ? (
+          <View style={styles.errorBanner} testID="login-auth-error">
+            <Text style={styles.errorBannerText}>{authError}</Text>
+          </View>
+        ) : null}
+
         <PrimaryButton
           title="Sign In"
           onPress={handleLogin}
@@ -150,11 +174,16 @@ export function LoginScreen({ navigation }: Props) {
           testID="login-submit-button"
         />
 
-        {statusMessage ? (
-          <View style={styles.statusBanner} testID="login-status-banner">
-            <Text style={styles.statusBannerText}>{statusMessage}</Text>
-          </View>
-        ) : null}
+        <Pressable
+          onPress={handleFillDemo}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={styles.demoHelper}
+          testID="login-fill-demo-button">
+          <Text style={styles.demoHelperText}>
+            Use demo account ({DEMO_DEFAULT_ID} / {DEMO_DEFAULT_PASSWORD})
+          </Text>
+        </Pressable>
       </View>
     </ScreenContainer>
   );
@@ -231,15 +260,27 @@ const styles = StyleSheet.create({
     ...typography.label,
     color: colors.primary,
   },
-  statusBanner: {
-    marginTop: spacing.md,
-    backgroundColor: colors.successBg,
+  errorBanner: {
+    marginBottom: spacing.md,
+    backgroundColor: '#FCECEC',
+    borderWidth: 1,
+    borderColor: colors.error,
     borderRadius: radius.sm,
-    padding: spacing.md - 4,
+    padding: spacing.sm + 4,
   },
-  statusBannerText: {
+  errorBannerText: {
     ...typography.caption,
-    color: colors.success,
+    color: colors.error,
+    fontWeight: '600',
+  },
+  demoHelper: {
+    marginTop: spacing.sm + 2,
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
+  demoHelperText: {
+    ...typography.caption,
+    color: colors.textMuted,
     fontWeight: '600',
   },
 });

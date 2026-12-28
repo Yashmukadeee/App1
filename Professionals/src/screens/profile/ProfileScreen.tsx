@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -11,9 +12,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import defaultAvatar from '../../assets/default-avatar.png';
 import { useApp } from '../../context/AppContext';
 import { ALL_SERVICE_AREAS } from '../../data/mockData';
+import { updateDemoPassword } from '../../services/authService';
 import { colors, layout, radius, shadows, spacing, typography } from '../../theme';
+import { pickImageFromDevice } from '../../utils/photoPicker';
 import {
   validateConfirmPassword,
   validatePassword,
@@ -54,6 +58,7 @@ export function ProfileScreen() {
     user,
     transactions,
     updatePersonalDetails,
+    updateAvatarUri,
     updateServiceAreas,
     updateSettings,
     logoutSession,
@@ -81,12 +86,12 @@ export function ProfileScreen() {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [supportSent, setSupportSent] = useState(false);
 
-  const initials = user.name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase() ?? '')
-    .join('');
+  const handleChangePhoto = async () => {
+    const uri = await pickImageFromDevice('');
+    if (uri) {
+      updateAvatarUri(uri);
+    }
+  };
 
   const openPersonalDetails = () => {
     setName(user.name);
@@ -151,10 +156,13 @@ export function ProfileScreen() {
       setPassError(cErr);
       return;
     }
+    updateDemoPassword(user.professionalId, newPass);
     setPassError(null);
     setNewPass('');
     setConfirmPass('');
-    setPassSavedMsg('Password updated successfully.');
+    setPassSavedMsg(
+      'Password updated! Use your new password next time you sign in.',
+    );
   };
 
   const toggleArea = (area: string) => {
@@ -189,9 +197,23 @@ export function ProfileScreen() {
           {/* Top Header: Circular Profile Photo + Read-only User ID */}
           <View style={styles.heroHeader}>
             <View style={styles.heroInner}>
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>{initials || 'OD'}</Text>
-              </View>
+              <Pressable
+                onPress={handleChangePhoto}
+                accessibilityRole="button"
+                accessibilityLabel="Change profile photo"
+                style={styles.avatarCircle}
+                testID="profile-avatar-button">
+                <Image
+                  source={
+                    user.avatarUri ? { uri: user.avatarUri } : defaultAvatar
+                  }
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              </Pressable>
+              <Pressable onPress={handleChangePhoto} hitSlop={8}>
+                <Text style={styles.changePhotoText}>Change photo</Text>
+              </Pressable>
               <Text style={styles.userName}>{user.name}</Text>
               <View style={styles.idPill}>
                 <Text style={styles.idPillText}>
@@ -671,20 +693,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatarCircle: {
-    width: 78,
-    height: 78,
+    width: 82,
+    height: 82,
     borderRadius: radius.pill,
     backgroundColor: colors.accent,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm + 2,
+    marginBottom: spacing.xs + 2,
     borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: 'rgba(255,255,255,0.35)',
   },
-  avatarText: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.primary,
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  changePhotoText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accent,
+    marginBottom: spacing.xs + 2,
   },
   userName: {
     ...typography.subtitle,

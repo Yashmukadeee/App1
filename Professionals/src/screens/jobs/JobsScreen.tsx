@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -10,9 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import odpLogo from '../../assets/odp-logo.png';
 import { useApp } from '../../context/AppContext';
 import { JobBucket, JobStepStatus } from '../../data/mockData';
 import { colors, layout, radius, shadows, spacing, typography } from '../../theme';
+import { pickImageFromDevice } from '../../utils/photoPicker';
 
 const BUCKETS: { key: JobBucket; label: string }[] = [
   { key: 'new', label: 'New' },
@@ -51,8 +55,8 @@ export function JobsScreen() {
 
   const [activeBucket, setActiveBucket] = useState<JobBucket>('new');
   const [otpInput, setOtpInput] = useState('');
-  const [beforeAttached, setBeforeAttached] = useState(false);
-  const [afterAttached, setAfterAttached] = useState(false);
+  const [beforePhotoUri, setBeforePhotoUri] = useState<string | null>(null);
+  const [afterPhotoUri, setAfterPhotoUri] = useState<string | null>(null);
   const [cancelMode, setCancelMode] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
@@ -72,8 +76,12 @@ export function JobsScreen() {
     const job = jobs.find(j => j.id === jobId);
     setSelectedJobId(jobId);
     setOtpInput('');
-    setBeforeAttached(Boolean(job?.beforePhotoAttached));
-    setAfterAttached(Boolean(job?.afterPhotoAttached));
+    setBeforePhotoUri(
+      job?.beforePhotoUri ?? (job?.beforePhotoAttached ? 'sample-before' : null),
+    );
+    setAfterPhotoUri(
+      job?.afterPhotoUri ?? (job?.afterPhotoAttached ? 'sample-after' : null),
+    );
     setCancelMode(false);
     setCancelReason('');
     setActionFeedback(null);
@@ -101,14 +109,49 @@ export function JobsScreen() {
     setActionFeedback('Customer OTP verified. Job is now In progress.');
   };
 
+  const handleAttachBefore = async () => {
+    const uri = await pickImageFromDevice('sample-before');
+    if (uri) {
+      setBeforePhotoUri(uri);
+      setActionError(null);
+    }
+  };
+
+  const handleAttachAfter = async () => {
+    const uri = await pickImageFromDevice('sample-after');
+    if (uri) {
+      setAfterPhotoUri(uri);
+      setActionError(null);
+    }
+  };
+
+  const handleOpenMaps = async (address: string, area: string) => {
+    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+    try {
+      await Linking.openURL(url);
+      setActionFeedback(`Opened Google Maps navigation to ${area}.`);
+    } catch {
+      setActionFeedback(`Navigation link ready for ${area}: ${address}`);
+    }
+  };
+
+  const handleMaskedCall = async (maskedPhone: string) => {
+    try {
+      await Linking.openURL('tel:+918040001920');
+      setActionFeedback(`Dialing masked relay line (${maskedPhone})...`);
+    } catch {
+      setActionFeedback(`Masked customer line: ${maskedPhone}`);
+    }
+  };
+
   const handleComplete = () => {
     if (!selectedJob) {
       return;
     }
     const err = completeJobWithPhotos(
       selectedJob.id,
-      beforeAttached,
-      afterAttached,
+      beforePhotoUri,
+      afterPhotoUri,
     );
     if (err) {
       setActionError(err);
@@ -116,7 +159,9 @@ export function JobsScreen() {
     }
     setActionError(null);
     setActionFeedback(
-      'Job completed! Before & after photos saved and net earnings added to wallet.',
+      selectedJob.paymentMethod === 'Cash'
+        ? `Job completed! Before & after photos saved and ₹${selectedJob.commission + selectedJob.tax} commission + tax deducted from wallet.`
+        : 'Job completed! Before & after photos saved and net earnings added to wallet.',
     );
   };
 
@@ -312,9 +357,7 @@ export function JobsScreen() {
                     <View style={styles.quickActionsRow}>
                       <Pressable
                         onPress={() =>
-                          setActionFeedback(
-                            `Opening GPS navigation to ${selectedJob.area}...`,
-                          )
+                          handleOpenMaps(selectedJob.address, selectedJob.area)
                         }
                         style={styles.outlineAction}>
                         <Text style={styles.outlineActionText}>
@@ -323,9 +366,7 @@ export function JobsScreen() {
                       </Pressable>
                       <Pressable
                         onPress={() =>
-                          setActionFeedback(
-                            `Calling customer via masked line (${selectedJob.maskedPhone})...`,
-                          )
+                          handleMaskedCall(selectedJob.maskedPhone)
                         }
                         style={styles.outlineAction}>
                         <Text style={styles.outlineActionText}>
@@ -422,34 +463,60 @@ export function JobsScreen() {
                       </Text>
                       <View style={styles.photoRow}>
                         <Pressable
-                          onPress={() => setBeforeAttached(prev => !prev)}
+                          onPress={handleAttachBefore}
                           style={[
                             styles.photoButton,
-                            beforeAttached && styles.photoButtonDone,
+                            Boolean(beforePhotoUri) && styles.photoButtonDone,
                           ]}>
+                          {beforePhotoUri ? (
+                            <Image
+                              source={
+                                beforePhotoUri.startsWith('data:') ||
+                                beforePhotoUri.startsWith('http')
+                                  ? { uri: beforePhotoUri }
+                                  : odpLogo
+                              }
+                              style={styles.photoThumb}
+                              resizeMode="cover"
+                            />
+                          ) : null}
                           <Text
                             style={[
                               styles.photoButtonText,
-                              beforeAttached && styles.photoButtonTextDone,
+                              Boolean(beforePhotoUri) &&
+                                styles.photoButtonTextDone,
                             ]}>
-                            {beforeAttached
-                              ? '✓ Before Photo Attached'
+                            {beforePhotoUri
+                              ? '✓ Change Before Photo'
                               : '+ Attach Before Photo'}
                           </Text>
                         </Pressable>
                         <Pressable
-                          onPress={() => setAfterAttached(prev => !prev)}
+                          onPress={handleAttachAfter}
                           style={[
                             styles.photoButton,
-                            afterAttached && styles.photoButtonDone,
+                            Boolean(afterPhotoUri) && styles.photoButtonDone,
                           ]}>
+                          {afterPhotoUri ? (
+                            <Image
+                              source={
+                                afterPhotoUri.startsWith('data:') ||
+                                afterPhotoUri.startsWith('http')
+                                  ? { uri: afterPhotoUri }
+                                  : odpLogo
+                              }
+                              style={styles.photoThumb}
+                              resizeMode="cover"
+                            />
+                          ) : null}
                           <Text
                             style={[
                               styles.photoButtonText,
-                              afterAttached && styles.photoButtonTextDone,
+                              Boolean(afterPhotoUri) &&
+                                styles.photoButtonTextDone,
                             ]}>
-                            {afterAttached
-                              ? '✓ After Photo Attached'
+                            {afterPhotoUri
+                              ? '✓ Change After Photo'
                               : '+ Attach After Photo'}
                           </Text>
                         </Pressable>
@@ -891,6 +958,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.successBg,
     borderColor: colors.success,
     borderStyle: 'solid',
+  },
+  photoThumb: {
+    width: '100%',
+    height: 68,
+    borderRadius: radius.sm - 2,
+    marginBottom: spacing.xs + 2,
   },
   photoButtonText: {
     ...typography.caption,

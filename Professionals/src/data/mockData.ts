@@ -35,6 +35,8 @@ export interface JobItem {
   customerOtp: string;
   beforePhotoAttached: boolean;
   afterPhotoAttached: boolean;
+  beforePhotoUri?: string;
+  afterPhotoUri?: string;
   cancellationReason?: string;
   dateKey: 'day' | 'week' | 'month';
 }
@@ -71,6 +73,7 @@ export interface UserProfile {
   phone: string;
   roleTitle: string;
   rating: number;
+  avatarUri?: string;
   serviceAreas: string[];
   settings: {
     pushNotifications: boolean;
@@ -361,4 +364,36 @@ export const INITIAL_TRANSACTIONS: TransactionItem[] = [
 
 export function computeNetEarnings(job: JobItem): number {
   return job.price - job.commission - job.tax + job.tips;
+}
+
+export interface WalletSettlement {
+  delta: number;
+  amount: number;
+  type: 'credit' | 'debit';
+  title: string;
+}
+
+/**
+ * Online/UPI jobs credit the professional's wallet with net earnings.
+ * Cash jobs are collected directly from the customer, so the platform
+ * commission + tax is deducted from the wallet instead.
+ */
+export function computeWalletSettlement(job: JobItem): WalletSettlement {
+  if (job.paymentMethod === 'Cash') {
+    const owed = job.commission + job.tax;
+    return {
+      delta: -owed,
+      amount: owed,
+      type: 'debit',
+      title: `Cash Job #${job.id} Commission & Tax`,
+    };
+  }
+
+  const net = computeNetEarnings(job);
+  return {
+    delta: net,
+    amount: net,
+    type: 'credit',
+    title: `Job #${job.id} Net Earnings`,
+  };
 }

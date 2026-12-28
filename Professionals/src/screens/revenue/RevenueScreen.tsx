@@ -12,6 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
 import { computeNetEarnings } from '../../data/mockData';
 import { colors, layout, radius, shadows, spacing, typography } from '../../theme';
+import {
+  buildStatementCsv,
+  downloadStatementCsv,
+} from '../../utils/statementExport';
 
 type PeriodKey = 'day' | 'week' | 'month' | 'custom';
 
@@ -72,8 +76,13 @@ export function RevenueScreen() {
       period === 'custom'
         ? `${fromDate} – ${toDate}`
         : `${period.toUpperCase()} summary`;
+    const csv = buildStatementCsv(completedJobs);
+    const filename = `odp-statement-${period}.csv`;
+    const downloaded = downloadStatementCsv(csv, filename);
     setStatementMessage(
-      `Statement ready (${label}): ${completedJobs.length} completed jobs, Net ₹${totalNet}. PDF export will connect to backend billing API.`,
+      downloaded
+        ? `Downloaded ${filename} (${completedJobs.length} completed jobs, Net ₹${totalNet}).`
+        : `Statement ready (${label}): ${completedJobs.length} completed jobs, Net ₹${totalNet}.`,
     );
   };
 
