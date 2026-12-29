@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -184,7 +186,9 @@ export function JobsScreen() {
     : -1;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.root}>
+      <SafeAreaView edges={['top']} style={styles.topSafe} />
+      <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.topHeader}>
         <View style={styles.headerInner}>
           <Text style={styles.pageTitle}>Jobs</Text>
@@ -276,7 +280,9 @@ export function JobsScreen() {
         animationType="slide"
         transparent
         onRequestClose={closeJob}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalSheet}>
             {selectedJob ? (
               <>
@@ -601,13 +607,22 @@ export function JobsScreen() {
               </>
             ) : null}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  topSafe: {
+    flex: 0,
+    backgroundColor: colors.primary,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

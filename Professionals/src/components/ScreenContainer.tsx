@@ -16,26 +16,46 @@ interface ScreenContainerProps {
 
 export function ScreenContainer({ hero, children }: ScreenContainerProps) {
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.viewport}>
-          {hero ? (
-            <View style={styles.heroBand}>
-              <View style={styles.heroInner}>{hero}</View>
+    <View style={styles.root}>
+      {/* Match top safe area to the forest-green hero so light status bar icons stay visible on iOS */}
+      <SafeAreaView
+        edges={['top']}
+        style={hero ? styles.topSafeHero : styles.topSafeDefault}
+      />
+      <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safeArea}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={styles.viewport}>
+            {hero ? (
+              <View style={styles.heroBand}>
+                <View style={styles.heroInner}>{hero}</View>
+              </View>
+            ) : null}
+            <View style={[styles.body, hero ? styles.bodyOverlap : null]}>
+              <View style={styles.inner}>{children}</View>
             </View>
-          ) : null}
-          <View style={[styles.body, hero ? styles.bodyOverlap : null]}>
-            <View style={styles.inner}>{children}</View>
           </View>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+    overflow: 'hidden',
+  },
+  topSafeHero: {
+    flex: 0,
+    backgroundColor: colors.primary,
+  },
+  topSafeDefault: {
+    flex: 0,
+    backgroundColor: colors.background,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

@@ -49,7 +49,9 @@ export function HomeScreen({ onOpenJobsTab }: HomeScreenProps) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.root}>
+      <SafeAreaView edges={['top']} style={styles.topSafe} />
+      <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       {/* Main Header: Company Logo + Company Name underneath + Notification button */}
       <View style={styles.header}>
         <View style={styles.headerInner}>
@@ -124,6 +126,7 @@ export function HomeScreen({ onOpenJobsTab }: HomeScreenProps) {
               <Switch
                 value={isLocationOn}
                 onValueChange={toggleLocation}
+                ios_backgroundColor={colors.border}
                 trackColor={{
                   false: colors.border,
                   true: colors.secondary,
@@ -242,11 +245,20 @@ export function HomeScreen({ onOpenJobsTab }: HomeScreenProps) {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  topSafe: {
+    flex: 0,
+    backgroundColor: colors.primary,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

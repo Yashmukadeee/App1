@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Professionals</string>
+	<string>ODP Professionals</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -35,7 +35,11 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>ODP Professionals uses your location while you are online or on an active job to match nearby customer requests and share arrival updates.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>ODP Professionals uses the camera to capture before and after job completion photos and update your profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ODP Professionals accesses your photo library so you can attach job completion photos and choose a profile photo.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  BackHandler,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -66,6 +68,17 @@ export function ProfileScreen() {
 
   const [section, setSection] = useState<ProfileSection>('menu');
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || section === 'menu') {
+      return;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSection('menu');
+      return true;
+    });
+    return () => sub.remove();
+  }, [section]);
 
   // Personal details form state
   const [name, setName] = useState(user.name);
@@ -191,7 +204,9 @@ export function ProfileScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.root}>
+      <SafeAreaView edges={['top']} style={styles.topSafe} />
+      <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       {section === 'menu' ? (
         <>
           {/* Top Header: Circular Profile Photo + Read-only User ID */}
@@ -490,6 +505,7 @@ export function ProfileScreen() {
                     onValueChange={val =>
                       updateSettings({ pushNotifications: val })
                     }
+                    ios_backgroundColor={colors.border}
                     trackColor={{
                       false: colors.border,
                       true: colors.secondary,
@@ -514,6 +530,7 @@ export function ProfileScreen() {
                     onValueChange={val =>
                       updateSettings({ jobAlertsSound: val })
                     }
+                    ios_backgroundColor={colors.border}
                     trackColor={{
                       false: colors.border,
                       true: colors.secondary,
@@ -641,7 +658,8 @@ export function ProfileScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -677,6 +695,14 @@ function MenuRow({
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  topSafe: {
+    flex: 0,
+    backgroundColor: colors.primary,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

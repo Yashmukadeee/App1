@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { JobsScreen } from '../screens/jobs/JobsScreen';
@@ -31,18 +32,25 @@ const renderProfileIcon = ({ focused }: { focused: boolean }) => (
 );
 
 export function MainTabNavigator() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, 8);
+
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: [
+          styles.tabBar,
+          {
+            height: 56 + bottomPadding,
+            paddingBottom: bottomPadding,
+          },
+        ],
         tabBarLabelStyle: styles.tabLabel,
       }}>
-      <Tab.Screen
-        name="Home"
-        options={{ tabBarIcon: renderHomeIcon }}>
+      <Tab.Screen name="Home" options={{ tabBarIcon: renderHomeIcon }}>
         {({ navigation }) => (
           <HomeScreen onOpenJobsTab={() => navigation.navigate('Job')} />
         )}
@@ -71,8 +79,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderTopColor: colors.border,
     borderTopWidth: 1,
-    height: 62,
-    paddingBottom: 6,
     paddingTop: 6,
   },
   tabLabel: {

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, Share } from 'react-native';
 
 import { JobItem, computeNetEarnings } from '../data/mockData';
 
@@ -42,12 +42,20 @@ export function buildStatementCsv(jobs: JobItem[]): string {
     .join('\n');
 }
 
-export function downloadStatementCsv(
+export async function downloadStatementCsv(
   csvContent: string,
   filename: string,
-): boolean {
+): Promise<'downloaded' | 'shared' | 'ready'> {
   if (Platform.OS !== 'web') {
-    return false;
+    try {
+      await Share.share({
+        title: filename,
+        message: csvContent,
+      });
+      return 'shared';
+    } catch {
+      return 'ready';
+    }
   }
 
   try {
@@ -67,7 +75,7 @@ export function downloadStatementCsv(
     };
 
     if (!g.Blob || !g.URL || !g.document) {
-      return false;
+      return 'ready';
     }
 
     const blob = new g.Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -77,8 +85,8 @@ export function downloadStatementCsv(
     link.download = filename;
     link.click();
     g.URL.revokeObjectURL(url);
-    return true;
+    return 'downloaded';
   } catch {
-    return false;
+    return 'ready';
   }
 }
